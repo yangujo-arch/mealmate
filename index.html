@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘 뭐 먹지? (MealMate) - AI 기반 메뉴 및 주변 식당 추천</title>
+    <!-- Open Graph SEO Meta Tags -->
+    <meta name="description" content="결정 장애는 이제 그만! AI가 당신의 조건에 맞는 메뉴를 추천하고, 주변의 식당을 지도와 함께 한눈에 보여줍니다.">
+    <meta property="og:title" content="오늘 뭐 먹지? (MealMate)">
+    <meta property="og:description" content="AI 메뉴 추천 및 주변 맛집 지도 시각화 서비스">
+    <meta property="og:type" content="website">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet.js Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-theme">
+    <!-- Background Elements for Premium Glassmorphic Look -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    
+    <div class="app-container">
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="logo-area" id="btn-home" style="cursor: pointer;">
+                <img src="assets/logo.png" alt="MealMate Logo" class="header-logo">
+                <h1 class="brand-name">Meal<span>Mate</span></h1>
+            </div>
+            <div class="header-actions">
+                <button id="btn-favorites-toggle" class="btn btn-secondary" aria-label="즐겨찾기 목록 열기">
+                    <i class="fa-solid fa-star text-warning"></i>
+                    <span>즐겨찾기</span>
+                    <span id="fav-count-badge" class="badge">0</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="main-content">
+            
+            <!-- SECTION 1: LANDING SCREEN -->
+            <section id="screen-landing" class="screen active">
+                <div class="hero-section">
+                    <div class="badge-accent">AI Food Recommender</div>
+                    <h2 class="hero-title">오늘 점심, 저녁<br>뭐 먹을지 고민되시나요?</h2>
+                    <p class="hero-desc">
+                        여러 앱을 돌아다닐 필요 없습니다. 먹고 싶은 조건만 입력하면<br>
+                        AI가 완벽한 메뉴를 선택하고, 주변 맛집 지도까지 한 번에 보여드릴게요.
+                    </p>
+                    <button id="btn-start" class="btn btn-primary btn-large glow-effect">
+                        <span>메뉴 추천 시작하기</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+                
+                <div class="features-grid">
+                    <div class="feature-card">
+                        <div class="icon-wrap"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+                        <h3>스마트 AI 추천</h3>
+                        <p>식사 시간, 예산, 음식 카테고리를 분석해 최적의 음식을 무작위 요소와 함께 선정합니다.</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="icon-wrap"><i class="fa-solid fa-map-location-dot"></i></div>
+                        <h3>지도 실시간 시각화</h3>
+                        <p>추천된 메뉴를 판매하는 주변 식당을 거리, 평점 정보와 함께 지도 마커로 표시합니다.</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="icon-wrap"><i class="fa-solid fa-bookmark"></i></div>
+                        <h3>나만의 즐겨찾기</h3>
+                        <p>마음에 드는 추천 메뉴와 가보고 싶은 주변 식당들을 모아서 언제든 다시 꺼내보세요.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 2: QUESTION WIZARD (FORM INPUT) -->
+            <section id="screen-wizard" class="screen">
+                <div class="card wizard-card">
+                    <div class="wizard-header">
+                        <h2>메뉴 추천 조건 설정</h2>
+                        <div class="progress-bar-container">
+                            <div class="progress-bar" id="wizard-progress"></div>
+                        </div>
+                    </div>
+                    
+                    <form id="wizard-form" onsubmit="return false;">
+                        
+                        <!-- STEP 1: 위치 및 식사 시간 -->
+                        <div class="wizard-step active" data-step="1">
+                            <h3 class="step-title"><span class="step-num">1</span>위치 및 식사 시간</h3>
+                            
+                            <div class="form-group">
+                                <label class="form-label">위치 정보 권한</label>
+                                <div class="location-box">
+                                    <div class="location-status">
+                                        <i class="fa-solid fa-location-crosshairs text-primary" id="loc-icon"></i>
+                                        <span id="loc-text">현재 위치를 설정해주세요 (기본값: 서울 강남역)</span>
+                                    </div>
+                                    <button type="button" id="btn-get-location" class="btn btn-secondary btn-small">
+                                        <i class="fa-solid fa-gps"></i> 위치 가져오기
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label">식사 시간</label>
+                                <div class="pills-container" id="time-pills">
+                                    <div class="pill active" data-value="breakfast"><i class="fa-solid fa-cloud-sun"></i> 아침 식사</div>
+                                    <div class="pill" data-value="lunch"><i class="fa-solid fa-sun"></i> 점심 식사</div>
+                                    <div class="pill" data-value="dinner"><i class="fa-solid fa-moon"></i> 저녁 식사</div>
+                                    <div class="pill" data-value="snack"><i class="fa-solid fa-beer-mug-empty"></i> 야식/술안주</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- STEP 2: 음식 종류 및 매운맛 -->
+                        <div class="wizard-step" data-step="2">
+                            <h3 class="step-title"><span class="step-num">2</span>선호하는 스타일</h3>
+                            
+                            <div class="form-group">
+                                <label class="form-label">음식 종류</label>
+                                <div class="pills-container" id="category-pills">
+                                    <div class="pill active" data-value="korean">한식</div>
+                                    <div class="pill" data-value="japanese">일식</div>
+                                    <div class="pill" data-value="chinese">중식</div>
+                                    <div class="pill" data-value="western">양식</div>
+                                    <div class="pill" data-value="asian">아시안/기타</div>
+                                    <div class="pill" data-value="any">아무거나!</div>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label">매운맛 강도</label>
+                                <div class="pills-container" id="spicy-pills">
+                                    <div class="pill active" data-value="0">안 매운 맛</div>
+                                    <div class="pill" data-value="1">보통 매운맛 (신라면 정도)</div>
+                                    <div class="pill" data-value="2">아주 매운맛 (불닭 맵기)</div>
+                                    <div class="pill" data-value="any">상관없음</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- STEP 3: 예산 설정 -->
+                        <div class="wizard-step" data-step="3">
+                            <h3 class="step-title"><span class="step-num">3</span>예산 한도</h3>
+                            
+                            <div class="form-group">
+                                <div class="budget-label-wrap">
+                                    <label class="form-label">1인당 희망 예산</label>
+                                    <span class="budget-value" id="budget-display">15,000원</span>
+                                </div>
+                                <input type="range" id="budget-range" min="6000" max="50000" step="2000" value="15000" class="slider">
+                                <div class="slider-labels">
+                                    <span>6,000원</span>
+                                    <span>28,000원</span>
+                                    <span>50,000원+</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- WIZARD FOOTER ACTIONS -->
+                        <div class="wizard-footer">
+                            <button type="button" id="btn-wizard-prev" class="btn btn-secondary hidden">이전</button>
+                            <button type="button" id="btn-wizard-next" class="btn btn-primary">다음</button>
+                            <button type="button" id="btn-wizard-submit" class="btn btn-success glow-effect hidden">
+                                <span>추천받기</span>
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- SECTION 3: LOADING SCREEN (AI ANALYZING) -->
+            <section id="screen-loading" class="screen">
+                <div class="loading-wrapper">
+                    <div class="radar-container">
+                        <div class="radar-circle circle-1"></div>
+                        <div class="radar-circle circle-2"></div>
+                        <div class="radar-circle circle-3"></div>
+                        <div class="radar-scan"></div>
+                        <div class="radar-center">
+                            <i class="fa-solid fa-utensils"></i>
+                        </div>
+                    </div>
+                    <h2 class="loading-title">AI가 최적의 맛집을 분석 중입니다...</h2>
+                    <p class="loading-desc" id="loading-tip">"날씨, 현재 시간, 카테고리 필터를 기반으로 엄선하고 있어요."</p>
+                    <div class="loading-bar">
+                        <div class="loading-fill"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 4: RESULT DASHBOARD -->
+            <section id="screen-result" class="screen">
+                <div class="result-layout">
+                    <!-- LEFT COLUMN: RECOMMENDATION CARD -->
+                    <div class="result-left">
+                        <div class="card result-card glass-panel">
+                            <div class="result-badge"><i class="fa-solid fa-sparkles"></i> 오늘의 AI 추천 메뉴</div>
+                            
+                            <h2 id="recommended-menu-name" class="menu-name">제육볶음</h2>
+                            
+                            <div class="menu-tags" id="recommended-menu-tags">
+                                <span class="tag tag-category">한식</span>
+                                <span class="tag tag-spicy">매움</span>
+                                <span class="tag tag-budget">10,000원 이하</span>
+                            </div>
+
+                            <div class="menu-image-container">
+                                <div id="menu-image-placeholder" class="menu-image-placeholder">
+                                    <i class="fa-solid fa-bowl-food"></i>
+                                </div>
+                                <img id="recommended-menu-image" src="" alt="Menu Image" class="menu-image hidden">
+                            </div>
+
+                            <div class="ai-reason-box">
+                                <h4><i class="fa-solid fa-comment-dots text-primary"></i> AI 추천 이유</h4>
+                                <p id="recommended-menu-reason" class="reason-text">식사 시간과 예산을 완벽하게 충족하며, 한국인이라면 누구나 좋아하는 매콤달콤한 제육볶음은 지친 하루에 확실한 에너지를 채워줄 것입니다!</p>
+                            </div>
+
+                            <div class="result-actions">
+                                <button id="btn-save-menu" class="btn btn-secondary btn-grow">
+                                    <i class="fa-regular fa-star"></i> <span>메뉴 저장</span>
+                                </button>
+                                <button id="btn-reroll" class="btn btn-primary btn-grow glow-effect">
+                                    <i class="fa-solid fa-rotate-right"></i> <span>다시 추천받기</span>
+                                </button>
+                            </div>
+                            
+                            <button id="btn-back-to-input" class="btn-text">
+                                <i class="fa-solid fa-arrow-left"></i> 처음 화면으로 돌아가기
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT COLUMN: MAP & RESTAURANT LIST -->
+                    <div class="result-right">
+                        <div class="card map-card glass-panel">
+                            <div class="map-header">
+                                <h3><i class="fa-solid fa-location-dot text-danger"></i> 주변 식당 검색</h3>
+                                <div class="sort-tabs">
+                                    <button class="sort-tab active" id="sort-distance"><i class="fa-solid fa-arrows-left-right"></i> 거리순</button>
+                                    <button class="sort-tab" id="sort-rating"><i class="fa-solid fa-star"></i> 평점순</button>
+                                </div>
+                            </div>
+                            
+                            <!-- Leaflet Map Container -->
+                            <div id="map" class="map-container"></div>
+                            
+                            <!-- Restaurant List Container -->
+                            <div class="restaurant-list-container">
+                                <div class="list-summary">
+                                    현재 위치 반경 1km 내 식당 <span id="restaurant-count" class="highlight">0</span>곳 발견
+                                </div>
+                                <div class="restaurant-list" id="restaurant-list">
+                                    <!-- Dynamic Restaurant Cards -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- FAVORITES DRAWER -->
+        <aside class="favorites-drawer" id="favorites-drawer">
+            <div class="drawer-header">
+                <h3><i class="fa-solid fa-star text-warning"></i> 저장 목록</h3>
+                <button id="btn-favorites-close" class="btn-close" aria-label="즐겨찾기 닫기">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="drawer-tabs">
+                <button class="drawer-tab active" id="tab-fav-menus">메뉴 (<span id="fav-menu-count">0</span>)</button>
+                <button class="drawer-tab" id="tab-fav-restaurants">식당 (<span id="fav-rest-count">0</span>)</button>
+            </div>
+
+            <div class="drawer-content">
+                <!-- SAVED MENUS LIST -->
+                <div class="fav-list active" id="fav-menus-list">
+                    <!-- Dynamic Saved Menus -->
+                </div>
+
+                <!-- SAVED RESTAURANTS LIST -->
+                <div class="fav-list" id="fav-restaurants-list">
+                    <!-- Dynamic Saved Restaurants -->
+                </div>
+            </div>
+        </aside>
+        
+        <!-- Backdrop for Favorites Drawer -->
+        <div class="drawer-overlay" id="drawer-overlay"></div>
+    </div>
+
+    <!-- Leaflet.js Javascript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Application Logic Javascript -->
+    <script src="app.js"></script>
+</body>
+</html>
